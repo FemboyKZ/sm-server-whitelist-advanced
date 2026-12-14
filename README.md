@@ -15,3 +15,4 @@ Reuploaded for easier modification
 - Whitelist check moved from `OnClientAuthorized` to `OnClientConnected`,
   using the SteamID the engine already bound to the client's ticket.
   Non-whitelisted players are kicked while connecting instead of after Steam's async validation.
+- Added native `IsClientWhitelisted`.

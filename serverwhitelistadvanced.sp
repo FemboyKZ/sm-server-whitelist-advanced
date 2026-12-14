@@ -2,7 +2,7 @@
 
 #define DEV_KICK_FORWARD_INTERFACE
 
-#define PLUGIN_VERSION "1.6.2"
+#define PLUGIN_VERSION "1.6.3"
 
 public Plugin:myinfo = 
 {
@@ -56,6 +56,7 @@ new bool:g_bWhitelist_ClientIsVoucher[ MAXPLAYERS + 1 ]; //1.3.0
 new g_iWhitelist_ClientIsVoucherCount;
 new Float:g_fWhitelist_ClientIsVoucherTimeAtShouldKick[ MAXPLAYERS + 1 ]; //1.3.0
 new g_iWhitelist_ClientBecameVoucherUserId[ MAXPLAYERS + 1 ]; //1.3.1 ; by g_iWhitelist_autovouch == 3
+new bool:g_bClientWhitelisted[ MAXPLAYERS + 1 ]; // not vouched
 
 new g_iWhitelistSteamGroupId[ MAXIMUM_STEAMGROUPS ];
 new g_iWhitelistSteamGroupIdCount;
@@ -81,6 +82,7 @@ new Handle:g_hForwardOnClientKicked;
 public APLRes:AskPluginLoad2(Handle:myself, bool:late, String:error[], err_max)
 {
 	CreateNative( "IsClientWhitelistStatusPending", Native_IsClientWhitelistStatusPending );//str, ret@bool ; only happen with groups
+	CreateNative( "IsClientWhitelisted", Native_IsClientWhitelisted );//int, ret@bool
 	
 	CreateNative( "IsSteamIdWhitelisted", Native_IsSteamIdWhitelisted );//str, bool, ret@bool
 	CreateNative( "IsIPWhitelisted", Native_IsIPWhitelisted );//str, bool, ret@bool
@@ -225,6 +227,7 @@ checkClient(client, const String:szSteamId[])
 	g_fWhitelist_ClientIsVoucherTimeAtShouldKick[ client ] = 0.0;
 	
 	g_iRemainingGroupCheck[ client ] = 0;
+	g_bClientWhitelisted[ client ] = false;
 	
 	g_bWhitelist_ClientIsBeingGroupValidated[ client ] = false; //1.4.0
 	
@@ -268,6 +271,7 @@ checkClient(client, const String:szSteamId[])
 #if defined DEBUG_MODE
 		PrintToServer( "\t Whitelisted %N ; admin (SteamID)", client );
 #endif
+		g_bClientWhitelisted[ client ] = true;
 		if ( g_iWhitelist_autovouch > 0 )
 		{
 			g_bWhitelist_ClientIsVoucher[ client ] = true;
@@ -289,6 +293,7 @@ checkClient(client, const String:szSteamId[])
 #if defined DEBUG_MODE
 		PrintToServer( "\t Whitelisted %N ; admin (IP)", client );
 #endif
+		g_bClientWhitelisted[ client ] = true;
 		if ( g_iWhitelist_autovouch > 0 )
 		{
 			g_bWhitelist_ClientIsVoucher[ client ] = true;
@@ -299,6 +304,7 @@ checkClient(client, const String:szSteamId[])
 	
 	if ( GetTrieValue( g_hWhitelistCache, szSteamId, useless ) )
 	{
+		g_bClientWhitelisted[ client ] = true;
 		if ( g_iWhitelist_autovouch == 1 || g_iWhitelist_autovouch == 3 )
 		{
 			g_bWhitelist_ClientIsVoucher[ client ] = true;
@@ -337,6 +343,7 @@ checkClient(client, const String:szSteamId[])
 	}
 	else //shouldKick == false --> should not kick --> whitelisted
 	{
+		g_bClientWhitelisted[ client ] = true;
 		if ( g_iWhitelist_autovouch == 1 || g_iWhitelist_autovouch == 3 )
 		{
 			g_bWhitelist_ClientIsVoucher[ client ] = true;
@@ -394,6 +401,7 @@ public OnClientDisconnect( client ) //1.3.0
 
 	// Check died with the timer; don't leave the slot "pending"
 	g_iRemainingGroupCheck[ client ] = 0;
+	g_bClientWhitelisted[ client ] = false;
 }
 
 public OnMapEnd()
@@ -478,6 +486,7 @@ onGroupStatusResult(client, groupAccountID, bool:groupMember, bool:groupOfficer)
 		}
 		
 		SetTrieValue( g_hWhitelistCache, szSteamId, 0 );
+		g_bClientWhitelisted[ client ] = true;
 		
 		g_iRemainingGroupCheck[ client ] = 0;
 #if defined DEBUG_MODE
@@ -1545,6 +1554,15 @@ public Native_IsClientWhitelistStatusPending(Handle:hPlugin, iNumParams)//str, r
 		return false;
 	
 	return g_iRemainingGroupCheck[ client ] != 0;
+}
+public Native_IsClientWhitelisted(Handle:hPlugin, iNumParams)//int, ret@bool
+{
+	new client = GetNativeCell( 1 );
+	
+	if ( client <= 0 || client > MAXPLAYERS )
+		return false;
+	
+	return !g_bWhitelist_enable || g_bClientWhitelisted[ client ];
 }
 public Native_IsSteamIdWhitelisted(Handle:hPlugin, iNumParams)//str, bool, ret@bool
 {

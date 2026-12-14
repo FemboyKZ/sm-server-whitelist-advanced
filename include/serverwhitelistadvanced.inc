@@ -25,6 +25,10 @@ native bool:IsClientWhitelistStatusPending( client );
 
 //=====Is whitelisted
 /**
+* @return true if the client got in by SteamID, IP, SteamGroup or admin (checked at connect), or the whitelist is disabled
+*/
+native bool:IsClientWhitelisted( client );
+/**
 * @return true if the SteamId is whitelisted, false otherwise
 */
 native bool:IsSteamIdWhitelisted( const String:szSteamId[], bool:currentOnly );
@@ -71,6 +75,7 @@ public SharedPlugin:__pl_serverwhitelistadvanced =
 public __pl_serverwhitelistadvanced_SetNTVOptional()
 {
 	MarkNativeAsOptional( "IsClientWhitelistStatusPending" );
+	MarkNativeAsOptional( "IsClientWhitelisted" );
 	MarkNativeAsOptional( "IsSteamIdWhitelisted" );
 	MarkNativeAsOptional( "IsIPWhitelisted" );
 	MarkNativeAsOptional( "IsSteamGroupWhitelisted" );
