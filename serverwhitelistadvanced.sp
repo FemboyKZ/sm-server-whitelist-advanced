@@ -2,7 +2,7 @@
 
 #define DEV_KICK_FORWARD_INTERFACE
 
-#define PLUGIN_VERSION "1.6.3"
+#define PLUGIN_VERSION "1.6.4"
 
 public Plugin:myinfo = 
 {
@@ -31,6 +31,10 @@ public Plugin:myinfo =
 
 //Really nice to know UserId range zzz
 #define NO_USER_ID -1
+
+// Seconds. Map end also clears the cache,
+// but a hibernating server never gets there.
+#define BLACKLIST_CACHE_TIME 60
 
 //#define DEBUG_MODE
 
@@ -256,7 +260,7 @@ checkClient(client, const String:szSteamId[])
 	
 	decl useless;
 	
-	if ( GetTrieValue( g_hBlacklistCache, szSteamId, useless ) )
+	if ( isBlacklistCached( szSteamId ) )
 	{
 #if defined DEBUG_MODE
 		PrintToServer( "\t Kicking because blacklisted" );
@@ -504,7 +508,7 @@ onGroupStatusResult(client, groupAccountID, bool:groupMember, bool:groupOfficer)
 			strcopy( szSteamId, sizeof(szSteamId), UNKNOWN_STEAMID );
 		}
 		
-		SetTrieValue( g_hBlacklistCache, szSteamId, 0 );
+		SetTrieValue( g_hBlacklistCache, szSteamId, GetTime() + BLACKLIST_CACHE_TIME );
 #if defined DEBUG_MODE
 		PrintToServer( "\t Kicking because not whitelisted SteamID, IP and not in any whitelisted groups" );
 #endif
@@ -1217,6 +1221,11 @@ bool:rewriteWhitelistFile()
 
 //=== Kick
 
+bool:isBlacklistCached( const String:szSteamId[] )
+{
+	new expiry;
+	return GetTrieValue( g_hBlacklistCache, szSteamId, expiry ) && GetTime() < expiry;
+}
 myKickClient( client, bool:isFromBlacklistCache=false )
 {
 	//1.3.0 we never kick if someone is vouching; if timeout not reached --> delay
@@ -1645,6 +1654,5 @@ public Native_IsSteamIdBlacklistCached(Handle:hPlugin, iNumParams)//str, ret@boo
 	decl String:szSteamId[ 20 ];
 	GetNativeString( 1, szSteamId, sizeof(szSteamId) );
 	
-	decl useless;
-	return GetTrieValue( g_hBlacklistCache, szSteamId, useless );
+	return isBlacklistCached( szSteamId );
 }
